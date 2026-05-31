@@ -6,7 +6,7 @@ mod ui;
 use crossterm::event::{self, Event, KeyCode, KeyEventKind};
 use crossterm::terminal::{disable_raw_mode, enable_raw_mode, EnterAlternateScreen, LeaveAlternateScreen};
 use crossterm::ExecutableCommand;
-use game::{ActionStatus, Game};
+use game::{ActionStatus, Game, PlayerType};
 use ratatui::backend::CrosstermBackend;
 use ratatui::Terminal;
 use std::io::stdout;
@@ -26,6 +26,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         terminal.draw(|frame| {
             ui::render_game(frame, &game);
         })?;
+
+        if game.players[game.current_player].player_type == PlayerType::Computer
+            && !game.phase.is_game_over()
+        {
+            game.do_computer_turn();
+            continue;
+        }
 
         if let Event::Key(key) = event::read()? {
             if key.kind != KeyEventKind::Press {

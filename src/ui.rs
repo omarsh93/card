@@ -187,33 +187,32 @@ pub fn render_game(frame: &mut Frame, game: &Game) {
     let areas = Layout::default()
         .direction(Direction::Vertical)
         .constraints([
-            Constraint::Length(3),
-            Constraint::Length(5),
-            Constraint::Length(1),
-            Constraint::Min(3),
-            Constraint::Length(5),
-            Constraint::Length(5),
-            Constraint::Length(4),
+            Constraint::Length(3),  // [0] P2 info
+            Constraint::Length(5),  // [1] P2 board
+            Constraint::Length(1),  // [2] battlefield
+            Constraint::Min(3),     // [3] log
+            Constraint::Length(3),  // [4] P1 info
+            Constraint::Length(5),  // [5] P1 board
+            Constraint::Length(5),  // [6] P1 hand
+            Constraint::Length(4),  // [7] controls
         ])
         .split(frame.area());
 
-    let opp_idx = game.opponent();
-    let cur_idx = game.current_player;
     let i = l(game);
 
-    let opp = &game.players[opp_idx];
-    let current = &game.players[cur_idx];
+    let p1 = &game.players[0];
+    let p2 = &game.players[1];
 
     render_player_info(
         frame,
         areas[0],
-        opp,
-        &i.player_label(opp_idx + 1),
-        false,
+        p2,
+        &i.player_label(2),
+        game.current_player == 1,
         game,
     );
 
-    render_board(frame, areas[1], opp, true, game);
+    render_board(frame, areas[1], p2, true, game);
 
     let divider = Block::default()
         .borders(Borders::TOP)
@@ -223,11 +222,20 @@ pub fn render_game(frame: &mut Frame, game: &Game) {
 
     render_log(frame, areas[3], game);
 
-    render_board(frame, areas[4], current, false, game);
+    render_player_info(
+        frame,
+        areas[4],
+        p1,
+        &i.player_label(1),
+        game.current_player == 0,
+        game,
+    );
 
-    render_hand(frame, areas[5], current, game);
+    render_board(frame, areas[5], p1, game.current_player != 0, game);
 
-    render_controls(frame, areas[6], game);
+    render_hand(frame, areas[6], p1, game);
+
+    render_controls(frame, areas[7], game);
 }
 
 fn render_board(frame: &mut Frame, area: Rect, player: &Player, is_opponent: bool, game: &Game) {

@@ -70,6 +70,12 @@ pub const ALL_CARDS: &[CardDef] = &[
     },
 ];
 
+#[derive(Clone, Copy, PartialEq)]
+pub enum PlayerType {
+    Human,
+    Computer,
+}
+
 #[derive(Clone)]
 pub struct MinionOnBoard {
     pub def_index: usize,
@@ -86,10 +92,11 @@ pub struct Player {
     pub deck: Vec<usize>,
     pub hand: Vec<usize>,
     pub board: Vec<MinionOnBoard>,
+    pub player_type: PlayerType,
 }
 
 impl Player {
-    fn new(deck: Vec<usize>) -> Self {
+    fn new(deck: Vec<usize>, player_type: PlayerType) -> Self {
         Self {
             health: 30,
             max_mana: 0,
@@ -97,6 +104,7 @@ impl Player {
             deck,
             hand: Vec::new(),
             board: Vec::new(),
+            player_type,
         }
     }
 
@@ -138,8 +146,8 @@ impl Game {
         let mut deck2: Vec<usize> = (0..ALL_CARDS.len()).cycle().take(20).collect();
         deck2.shuffle(&mut rng);
 
-        let mut player1 = Player::new(deck1);
-        let mut player2 = Player::new(deck2);
+        let mut player1 = Player::new(deck1, PlayerType::Human);
+        let mut player2 = Player::new(deck2, PlayerType::Computer);
 
         for _ in 0..3 {
             player1.draw();
@@ -283,6 +291,66 @@ impl Game {
         }
         self.current_player = self.opponent();
         self.start_turn();
+    }
+
+    pub fn do_computer_turn(&mut self) {
+        use std::thread::sleep;
+        use std::time::Duration;
+
+        if self.phase.is_game_over() {
+            return;
+        }
+
+        sleep(Duration::from_millis(600));
+
+        // Play cards from highest cost to lowest
+        loop {
+            if self.phase.is_game_over() {
+                return;
+            }
+            let cp = self.current_player;
+            let mut best_idx = None;
+            let mut best_cost = 0u8;
+            for (i, &card_idx) in self.players[cp].hand.iter().enumerate() {
+                let card = &ALL_CARDS[card_idx];
+                if card.cost <= self.players[cp].current_mana && card.cost > best_cost {
+                    best_idx = Some(i);
+                    best_cost = card.cost;
+                }
+            }
+            match best_idx {
+                Some(idx) => match self.play_card(idx) {
+                    ActionStatus::Success(msg) => {
+                        self.log.push(msg);
+                        sleep(Duration::from_millis(300));
+                    }
+                    _ => break,
+                },
+                None => break,
+            }
+        }
+
+        if self.phase.is_game_over() {
+            return;
+        }
+
+        // Attack with all minions that can attack
+        for i in 0..self.players[self.current_player].board.len() {
+            if self.phase.is_game_over() {
+                return;
+            }
+            if self.players[self.current_player].board[i].can_attack {
+                if let ActionStatus::Success(msg) = self.attack_with_minion(i) {
+                    self.log.push(msg);
+                    sleep(Duration::from_millis(300));
+                }
+            }
+        }
+
+        if self.phase.is_game_over() {
+            return;
+        }
+        self.end_turn();
     }
 }
 
